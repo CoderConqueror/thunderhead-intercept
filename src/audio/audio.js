@@ -126,8 +126,23 @@ export class StormAudio {
   }
 
   gun() {
-    this._burst({ freq: 900, q: 0.8, dur: 0.07, gain: 0.32, decayFreq: 300 });
-    this._burst({ freq: 3000, type: 'highpass', q: 0.5, dur: 0.03, gain: 0.12 });
+    if (!this.ctx || !this.enabled) return;
+    // muzzle blast body, supersonic crack, and a low chest thump from a pitch-dropping sine
+    this._burst({ freq: 1100, q: 0.7, dur: 0.08, gain: 0.85, decayFreq: 280 });
+    this._burst({ freq: 3200, type: 'highpass', q: 0.5, dur: 0.035, gain: 0.32 });
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(170, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.06);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.7, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.09);
   }
 
   enemyGun(dist) {

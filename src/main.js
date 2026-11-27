@@ -178,11 +178,13 @@ function photoFocus() {
 }
 
 // ------------------------------------------------------------------ screens
-const settings = { sound: true, invert: false, mouseSteer: false, assist: true, touch: params.touch === '1' || matchMedia('(pointer: coarse)').matches };
+const settings = { sound: true, invert: false, mouseSteer: false, assist: true, aerobatic: false, horizon: true, touch: params.touch === '1' || matchMedia('(pointer: coarse)').matches };
 function applySettings() {
   input.invert = settings.invert;
   input.mouseSteer = settings.mouseSteer;
   game.fm.assist = settings.assist;
+  game.fm.envelope = !settings.aerobatic;
+  game.horizonLock = settings.horizon;
   audio.setEnabled(settings.sound);
   if (settings.touch && !input.touchUI) input.buildTouchUI(app);
   if (input.touchUI) input.touchUI.style.display = settings.touch ? '' : 'none';
@@ -191,7 +193,7 @@ function applySettings() {
 }
 const optionsHTML = () => `
   <div class="opts">
-    ${[['sound', 'Sound'], ['invert', 'Invert pitch (W = nose up)'], ['mouseSteer', 'Mouse steering'], ['assist', 'Wing-levelling assist'], ['touch', 'On-screen stick & fire buttons']]
+    ${[['sound', 'Sound'], ['invert', 'Invert pitch (W = nose up)'], ['mouseSteer', 'Mouse steering'], ['assist', 'Wing-levelling assist'], ['horizon', 'Horizon-steady chase camera'], ['aerobatic', 'Unrestricted aerobatics (loops & inverted flight)'], ['touch', 'On-screen stick & fire buttons']]
       .map(([k, l]) => `<label><input type="checkbox" data-opt="${k}" ${settings[k] ? 'checked' : ''}/> ${l}</label>`).join('')}
   </div>`;
 function bindOptions(screen) {

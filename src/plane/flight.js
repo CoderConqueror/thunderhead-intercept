@@ -21,6 +21,10 @@ export class FlightModel {
     this.throttle = 0.8;
     this.stall = 0;
     this.assist = true;
+    // flight-envelope limits (realistic mode): no inverted flight, no loops
+    this.envelope = true;
+    this.limits = { bank: THREE.MathUtils.degToRad(70), up: THREE.MathUtils.degToRad(50), down: THREE.MathUtils.degToRad(-45) };
+    this.elevation = 0;
     this.forward = new THREE.Vector3();
     this.up = new THREE.Vector3();
     this.right = new THREE.Vector3();
@@ -46,7 +50,9 @@ export class FlightModel {
     this.forward.copy(Z).applyQuaternion(this.quat);
     this.up.copy(Y).applyQuaternion(this.quat);
     this.right.copy(X).applyQuaternion(this.quat).negate();
-    this.bank = Math.asin(clamp(-this.right.y, -1, 1));
+    // full-range bank (+ = right wing down), 180 deg when inverted
+    this.bank = Math.atan2(-this.right.y, this.up.y);
+    this.elevation = Math.asin(clamp(this.forward.y, -1, 1));
   }
 
   step(dt, input, wind) {
@@ -60,10 +66,12 @@ export class FlightModel {
     this.throttle = clamp(this.throttle + (input.throttle || 0) * dt * 0.6, 0, 1);
 
     this._axes();
-    const eff = clamp(this.speed / 45, 0.25, 1.25) * (1 - this.stall * 0.6);
-    let pitchRate = s.pitch * 1.55 * eff;
-    const rollRate = s.roll * 2.7 * eff;
-    const yawRate = s.yaw * 0.55 * eff;
+    // control authority grows with dynamic pressure: sluggish when slow, crisp at cruise
+    const eff = clamp(this.speed / 50, 0.25, 1.15) * (1 - this.stall * 0.6);
+    // rates sized for a light WW1-era biplane (~90 deg/s roll, ~50 deg/s pitch at cruise)
+    let pitchRate = s.pitch * 0.95 * eff;
+    let rollRate = s.roll * 1.6 * eff;
+    const yawRate = s.yaw * 0.45 * eff;
 
     // wing-levelling assist when the stick is centred
     let assistRoll = 0;
@@ -76,6 +84,23 @@ export class FlightModel {
     this.stall = damp(this.stall, this.speed < stallSpeed ? 1 : 0, 3, dt);
     if (this.stall > 0.05) {
       pitchRate -= this.stall * 0.9 * Math.max(0, this.forward.y + 0.6);
+    }
+
+    // flight envelope: bank and pitch soften towards their limits, then push back
+    const limited = this.envelope && !input.free;
+    if (limited) {
+      const L = this.limits;
+      const bank = this.bank;
+      const soft = 0.4; // radians over which authority fades before the limit
+      if (rollRate * bank > 0) rollRate *= clamp((L.bank - Math.abs(bank)) / soft, 0, 1);
+      if (Math.abs(bank) > L.bank) assistRoll -= (bank - Math.sign(bank) * L.bank) * 3.5;
+      const cb = Math.max(0.3, Math.cos(bank));
+      const el = this.elevation;
+      // nose-up rate raises the nose by roughly pitchRate * cos(bank)
+      if (pitchRate > 0 && el > 0) pitchRate *= clamp((L.up - el) / soft, 0, 1);
+      if (pitchRate < 0 && el < 0) pitchRate *= clamp((el - L.down) / soft, 0, 1);
+      if (el > L.up) pitchRate -= ((el - L.up) * 3) / cb;
+      if (el < L.down) pitchRate += ((L.down - el) * 3) / cb;
     }
 
     // turbulence from the storm

@@ -46,6 +46,7 @@ export class Game {
     this.lookAt = new THREE.Vector3();
     this.camOffset = new THREE.Vector3(0, 4, -15);
     this.camUp = new THREE.Vector3(0, 1, 0);
+    this.horizonLock = true;
     this.camMode = deps.params.cam || 'chase';
     this.shake = 0;
     this.noise = createNoise2D(77);
@@ -237,7 +238,7 @@ export class Game {
     if (this.state === 'finale') {
       input = { pitch: clamp((900 - fm.pos.y) * 0.01, -0.4, 0.4) + 0.15, roll: clamp((0.45 - fm.bank) * 2, -1, 1), yaw: 0, throttleSet: 0.7, fire: false };
     }
-    if (!this.alive) input = { pitch: -0.3, roll: 0.8, yaw: 0.3, throttle: -1, fire: false };
+    if (!this.alive) input = { pitch: -0.3, roll: 0.8, yaw: 0.3, throttle: -1, fire: false, free: true };
     this.lastInput = input;
 
     if (flying || this.state === 'dying') {
@@ -688,7 +689,7 @@ export class Game {
       this.camOffset.y = damp(this.camOffset.y, desired.y, 7, dt);
       this.camOffset.z = damp(this.camOffset.z, desired.z, 7, dt);
       cam.position.copy(fm.pos).add(this.camOffset);
-      const upT = new THREE.Vector3().copy(UP).lerp(fm.up, 0.6).normalize();
+      const upT = new THREE.Vector3().copy(UP).lerp(fm.up, this.horizonLock ? 0.22 : 0.6).normalize();
       this.camUp.lerp(upT, 1 - Math.exp(-6 * dt)).normalize();
       cam.up.copy(this.camUp);
       this.lookAt.lerp(lookPt, 1 - Math.exp(-14 * dt));
@@ -823,6 +824,13 @@ export class Game {
 
     const heading = Math.atan2(fm.forward.x, fm.forward.z);
     const zf = z.forward(new THREE.Vector3());
+    const tgt = this._autoTarget().pos;
+    hud.attitude({
+      bank: fm.bank, pitch: fm.elevation, heading,
+      bearing: Math.atan2(tgt.x - fm.pos.x, tgt.z - fm.pos.z),
+      limits: fm.envelope ? fm.limits : null,
+      climb: fm.velocity.y,
+    });
     hud.radar({
       planePos: fm.pos, planeHeading: heading,
       zep: { bow: z.group.position.clone().addScaledVector(zf, 160), stern: z.group.position.clone().addScaledVector(zf, -160) },

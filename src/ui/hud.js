@@ -29,6 +29,8 @@ export class HUD {
         <div class="bar"><span>AIRFRAME</span><div class="track"><div class="fill hp" data-hp></div></div></div>
       </section>
       <canvas class="radar" width="200" height="200" data-radar aria-label="Radar"></canvas>
+      <canvas class="adi" width="200" height="200" data-adi aria-label="Attitude indicator"></canvas>
+      <canvas class="htape" width="420" height="44" data-htape aria-label="Heading and target bearing"></canvas>
       <div class="crosshair" data-cross><div class="ring"></div><div class="dot"></div><div class="hitx" data-hitx></div></div>
       <div class="steer" data-steer></div>
       <div class="targets" data-targets></div>
@@ -43,9 +45,11 @@ export class HUD {
       obj: q('obj'), sections: q('sections'), turrets: q('turrets'), speed: q('speed'), alt: q('alt'),
       thr: q('thr'), heat: q('heat'), hp: q('hp'), radar: q('radar'), cross: q('cross'), hitx: q('hitx'),
       targets: q('targets'), warn: q('warn'), radio: q('radio'), banner: q('banner'), vig: q('vig'),
-      flashhit: q('flashhit'), steer: q('steer'), hints: q('hints'), cam: q('cam'),
+      flashhit: q('flashhit'), steer: q('steer'), hints: q('hints'), cam: q('cam'), adi: q('adi'), htape: q('htape'),
     };
     this.rctx = this.e.radar.getContext('2d');
+    this.actx = this.e.adi.getContext('2d');
+    this.hctx = this.e.htape.getContext('2d');
     this.targetEls = [];
     this.radioQueue = [];
     this.radioTimer = 0;
@@ -213,6 +217,124 @@ export class HUD {
     g.fillStyle = 'rgba(200,230,200,0.6)';
     g.font = '10px ui-monospace, Menlo, monospace';
     g.fillText(`${(range / 1000).toFixed(1)} km`, 8, 196);
+  }
+
+  /**
+   * Artificial horizon plus heading tape. bank: + = right wing down; pitch: nose elevation;
+   * heading/bearing: atan2(x, z) in world space; limits: envelope in radians or null.
+   */
+  attitude({ bank, pitch, heading, bearing, limits, climb }) {
+    const D = 180 / Math.PI;
+    // ---- attitude indicator
+    const g = this.actx;
+    const W = 200, C = 100, R = 92;
+    const ppd = 2.6; // pixels per degree of pitch
+    g.clearRect(0, 0, W, W);
+    g.save();
+    g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.clip();
+    g.translate(C, C);
+    g.rotate(-bank);
+    g.translate(0, pitch * D * ppd);
+    g.fillStyle = '#3b6a8c'; g.fillRect(-300, -600, 600, 600);
+    g.fillStyle = '#5a3f26'; g.fillRect(-300, 0, 600, 600);
+    g.strokeStyle = '#f4f1e6'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-300, 0); g.lineTo(300, 0); g.stroke();
+    g.font = '10px ui-monospace, Menlo, monospace';
+    g.fillStyle = '#f4f1e6'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.lineWidth = 1.4;
+    for (let p = -80; p <= 80; p += 10) {
+      if (!p) continue;
+      const y = -p * ppd;
+      const w = p % 20 === 0 ? 30 : 16;
+      g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.stroke();
+      if (p % 20 === 0) { g.fillText(Math.abs(p), w + 4, y); }
+    }
+    if (limits) {
+      g.strokeStyle = 'rgba(255,90,72,.85)'; g.setLineDash([4, 3]);
+      for (const lim of [limits.up, limits.down]) {
+        const y = -lim * D * ppd;
+        g.beginPath(); g.moveTo(-44, y); g.lineTo(44, y); g.stroke();
+      }
+      g.setLineDash([]);
+    }
+    g.restore();
+    // bank scale (fixed to the instrument, pointer rotates with the horizon)
+    g.save();
+    g.translate(C, C);
+    g.strokeStyle = 'rgba(244,241,230,.9)'; g.lineWidth = 2;
+    for (const a of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) {
+      const r = (a - 90) / D;
+      const len = a % 30 === 0 ? 11 : 6;
+      g.beginPath(); g.moveTo(Math.cos(r) * (R - 2), Math.sin(r) * (R - 2)); g.lineTo(Math.cos(r) * (R - 2 - len), Math.sin(r) * (R - 2 - len)); g.stroke();
+    }
+    if (limits) {
+      g.strokeStyle = '#ff5a48'; g.lineWidth = 4;
+      for (const sgn of [-1, 1]) {
+        const a0 = (sgn * limits.bank * D - 90) / D;
+        g.beginPath(); g.arc(0, 0, R - 4, a0 - 0.05 * sgn, a0 + 0.12 * sgn, sgn < 0); g.stroke();
+      }
+    }
+    // bank pointer
+    g.rotate(-bank);
+    const over = limits && Math.abs(bank) > limits.bank - 0.05;
+    g.fillStyle = over ? '#ff5a48' : '#f2b35a';
+    g.beginPath(); g.moveTo(0, -R + 14); g.lineTo(-6, -R + 25); g.lineTo(6, -R + 25); g.closePath(); g.fill();
+    g.restore();
+    // fixed aircraft symbol
+    g.strokeStyle = '#f2b35a'; g.lineWidth = 3.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(C - 42, C); g.lineTo(C - 14, C); g.lineTo(C - 7, C + 7); g.moveTo(C + 42, C); g.lineTo(C + 14, C); g.lineTo(C + 7, C + 7); g.stroke();
+    g.fillStyle = '#f2b35a'; g.beginPath(); g.arc(C, C, 3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(242,179,90,.5)'; g.lineWidth = 1;
+    g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.stroke();
+    // readouts
+    g.font = '600 11px ui-monospace, Menlo, monospace';
+    g.fillStyle = 'rgba(10,14,17,.75)';
+    g.fillRect(C - 52, W - 34, 104, 18);
+    g.fillStyle = '#e9e4d6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const vs = Math.round(climb || 0);
+    g.fillText(`${Math.round(Math.abs(bank * D))}°${bank > 0.01 ? 'R' : bank < -0.01 ? 'L' : ''} ${pitch >= 0 ? '+' : ''}${Math.round(pitch * D)}° ${vs >= 0 ? '↑' : '↓'}${Math.abs(vs)}`, C, W - 25);
+
+    // ---- heading tape
+    const h = this.hctx;
+    const TW = 420, TH = 44, TC = TW / 2;
+    const ppdH = 3; // pixels per degree
+    h.clearRect(0, 0, TW, TH);
+    h.fillStyle = 'rgba(10,14,17,.62)';
+    h.fillRect(0, 0, TW, 26);
+    const hdg = ((heading * D) % 360 + 360) % 360;
+    h.strokeStyle = 'rgba(233,228,214,.7)'; h.fillStyle = '#e9e4d6';
+    h.font = '600 11px ui-monospace, Menlo, monospace'; h.textAlign = 'center'; h.textBaseline = 'top';
+    h.lineWidth = 1;
+    const span = TC / ppdH;
+    for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) {
+      const x = TC + (d - hdg) * ppdH;
+      const dd = ((d % 360) + 360) % 360;
+      const major = dd % 30 === 0;
+      h.beginPath(); h.moveTo(x, 26); h.lineTo(x, major ? 16 : 21); h.stroke();
+      if (major) {
+        const card = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[dd];
+        h.fillStyle = card ? '#f2b35a' : '#e9e4d6';
+        h.fillText(card || String(dd / 10).padStart(2, '0'), x, 3);
+      }
+    }
+    // target bug: relative bearing, pinned to the tape edge when off-scale
+    let rel = ((bearing - heading) * D + 540) % 360 - 180;
+    const pinned = Math.abs(rel) > span - 4;
+    const bx = TC + clamp(rel, -(span - 4), span - 4) * ppdH;
+    h.fillStyle = '#ff9a40';
+    h.beginPath();
+    if (pinned) {
+      const sgn = Math.sign(rel);
+      h.moveTo(bx + sgn * 8, 34); h.lineTo(bx - sgn * 4, 28); h.lineTo(bx - sgn * 4, 40);
+    } else {
+      h.moveTo(bx, 27); h.lineTo(bx - 6, 37); h.lineTo(bx + 6, 37);
+    }
+    h.closePath(); h.fill();
+    h.font = '600 9px ui-monospace, Menlo, monospace';
+    if (pinned) { h.textAlign = rel > 0 ? 'right' : 'left'; h.fillText(`TGT ${Math.round(Math.abs(rel))}°`, rel > 0 ? bx - 8 : bx + 8, 30); }
+    // lubber line
+    h.fillStyle = '#f2b35a';
+    h.fillRect(TC - 1, 0, 2, 26);
   }
 
   update(dt) {

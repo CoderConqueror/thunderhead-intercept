@@ -36,6 +36,8 @@ In **Settings → Pages**, select **GitHub Actions** as the publishing source. T
 | Inspect (orbit) mode, switch subject | `O`, then `Z` | – | – |
 | Mouse steering, assist, mute, pause | `M`, `L`, `N`, `Esc` | menu toggles | – |
 
+**Flight envelope & instruments.** By default the biplane is held inside a realistic envelope: bank is limited to about 70° and nose attitude to roughly +50° / −45°, so it cannot loop or fly inverted, and roll/pitch rates are sized for a light WW1-era scout (~90°/s roll). Tick *Unrestricted aerobatics* in the menu to lift the limits. The bottom-right artificial horizon shows bank (red marks = limits), pitch ladder and climb rate; the heading tape at the top carries an orange bug pointing at the current target. *Horizon-steady chase camera* (on by default) keeps the view mostly level while the aircraft banks.
+
 **Mission loop.** Only the highlighted section's engine cars have their radiator shutters open (glowing orange). Fire into armoured cars and the rounds ricochet. Each engine takes about 45 hits. Gun nests can be shot out too (optional). Your airframe recovers when you break off beyond about 1 km. If you're shot down, **Relaunch** keeps every engine you have already destroyed. After the sixth engine falls, a finale plays and the mission stats appear.
 
 ## Test / inspection URL parameters

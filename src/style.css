@@ -54,6 +54,9 @@ canvas { display: block; }
 @keyframes blink { 50% { opacity: .2; } }
 
 .radar { position: absolute; left: 14px; bottom: 14px; width: 170px; height: 170px; border-radius: 50%; border: 1px solid var(--line); }
+.adi { position: absolute; right: 14px; bottom: 52px; width: 170px; height: 170px; }
+.htape { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 360px; height: 38px; }
+.hud.touch .adi { bottom: auto; top: 330px; width: 120px; height: 120px; }
 
 .crosshair { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .crosshair .ring { position: absolute; width: 34px; height: 34px; left: -17px; top: -17px; border: 2px solid rgba(240,230,200,.75); border-radius: 50%; box-shadow: 0 0 6px rgba(0,0,0,.6); }
@@ -162,8 +165,16 @@ body.touch-mode .controls { display: none; }
   .bar span { font-size: 9px; }
   .hud.touch .radar, .radar { left: auto; right: 14px; bottom: auto; top: 172px; width: 104px; height: 104px; }
   .hints { display: none; }
+  .adi, .hud.touch .adi { bottom: auto; top: 284px; width: 104px; height: 104px; }
+  .htape { width: min(300px, calc(100vw - 400px)); height: auto; aspect-ratio: 420 / 44; top: 8px; }
   .screen { padding: 16px; background: rgba(6,9,11,.7); }
   .card p { font-size: 14px; }
   .controls, .opts { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 560px) { .htape { display: none; } }
+@media (max-height: 500px) and (min-width: 561px) {
+  .hud.touch .radar, .radar { top: 176px; width: 72px; height: 72px; }
+  .adi, .hud.touch .adi { top: 44px; bottom: auto; right: auto; left: 50%; transform: translateX(-50%); width: 84px; height: 84px; }
 }
